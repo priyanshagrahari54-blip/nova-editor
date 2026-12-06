@@ -82,7 +82,7 @@ try {
     buffer: Buffer.from(videoBytes, 'base64'),
   })
   await page.getByText('1 media file imported').waitFor()
-  await page.getByRole('button', { name: 'browser-smoke.webm' }).waitFor()
+  await page.getByRole('button', { name: /^browser-smoke\.webm video$/ }).waitFor()
   await page.locator('.save-button').click()
   await page.getByText('Project saved locally with 2 media files.').waitFor()
   await page.reload({ waitUntil: 'domcontentloaded' })
