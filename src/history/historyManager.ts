@@ -160,17 +160,43 @@ export class HistoryManager<T> {
   }
 
   restoreSnapshot(snapshot: HistorySnapshot<T>): T {
-    this.undoStack = snapshot.undoStack
-      .slice(-this.maxEntries)
-      .map(entry => this.clone(entry))
-    this.redoStack = snapshot.redoStack.map(entry => this.clone(entry))
-    this.currentState = this.clone(snapshot.currentState)
-    this.nextId = Math.max(
-      snapshot.nextId,
-      ...this.undoStack.map(entry => Number(entry.id.replace('edit-', '')) + 1),
-      ...this.redoStack.map(entry => Number(entry.id.replace('edit-', '')) + 1),
-      1,
-    )
+    // Validate and clone into temporary values first so a malformed snapshot
+    // cannot partially overwrite the live history.
+    if (!snapshot || typeof snapshot !== 'object' ||
+        !Array.isArray(snapshot.undoStack) || !Array.isArray(snapshot.redoStack) ||
+        !Number.isSafeInteger(snapshot.nextId) || snapshot.nextId < 1) {
+      throw new TypeError('Invalid history snapshot.')
+    }
+
+    const isEntry = (entry: unknown): entry is HistoryEntry<T> => {
+      if (!entry || typeof entry !== 'object') return false
+      const value = entry as Partial<HistoryEntry<T>>
+      return typeof value.id === 'string' &&
+        typeof value.name === 'string' &&
+        typeof value.description === 'string' &&
+        typeof value.timestamp === 'number' && Number.isFinite(value.timestamp) &&
+        (value.source === 'user' || value.source === 'ai' || value.source === 'system') &&
+        'before' in value && 'after' in value &&
+        (value.coalesceKey === undefined || typeof value.coalesceKey === 'string')
+    }
+
+    if (![...snapshot.undoStack, ...snapshot.redoStack].every(isEntry)) {
+      throw new TypeError('Invalid history entry in snapshot.')
+    }
+
+    const undoStack = snapshot.undoStack.slice(-this.maxEntries).map(entry => this.clone(entry))
+    const redoStack = snapshot.redoStack.slice(-this.maxEntries).map(entry => this.clone(entry))
+    const currentState = this.clone(snapshot.currentState)
+    const ids = [...undoStack, ...redoStack].map(entry => {
+      const match = /^edit-(\\d+)$/.exec(entry.id)
+      return match ? Number(match[1]) : 0
+    })
+    const highestId = ids.reduce((highest, id) => Number.isSafeInteger(id) ? Math.max(highest, id) : highest, 0)
+
+    this.undoStack = undoStack
+    this.redoStack = redoStack
+    this.currentState = currentState
+    this.nextId = Math.max(snapshot.nextId, highestId + 1)
     return this.getState()
   }
 }
