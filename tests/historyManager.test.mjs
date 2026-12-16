@@ -67,3 +67,48 @@ test('snapshot restore preserves undo/redo behavior and advances ids', () => {
   restored.record('three', { value: 3 })
   assert.equal(restored.getEntries().at(-1)?.id, 'edit-3')
 })
+
+
+test('rejects malformed snapshots without corrupting the current history', () => {
+  const history = new HistoryManager({ value: 0 })
+  history.record('one', { value: 1 })
+  const before = history.exportSnapshot()
+
+  assert.throws(() => history.restoreSnapshot({
+    undoStack: [{ id: 'broken', name: 'bad' }],
+    redoStack: [],
+    currentState: { value: 99 },
+    nextId: 1,
+  }), /Invalid history entry/)
+
+  assert.deepEqual(history.getState(), { value: 1 })
+  assert.deepEqual(history.exportSnapshot(), before)
+})
+
+test('bounds restored redo history and advances IDs safely', () => {
+  const source = new HistoryManager({ value: 0 })
+  source.record('one', { value: 1 })
+  source.record('two', { value: 2 })
+  source.record('three', { value: 3 })
+  source.undo()
+  source.undo()
+  const snapshot = source.exportSnapshot()
+
+  const restored = new HistoryManager({ value: -1 }, { maxEntries: 1 })
+  restored.restoreSnapshot(snapshot)
+  assert.equal(restored.getRedoCount(), 1)
+  assert.deepEqual(restored.redo(), { value: 3 })
+  restored.record('four', { value: 4 })
+  assert.equal(restored.getEntries().at(-1)?.id, 'edit-4')
+})
+
+test('rejects invalid snapshot counters', () => {
+  const history = new HistoryManager({ value: 0 })
+  assert.throws(() => history.restoreSnapshot({
+    undoStack: [],
+    redoStack: [],
+    currentState: { value: 1 },
+    nextId: Number.NaN,
+  }), /Invalid history snapshot/)
+  assert.deepEqual(history.getState(), { value: 0 })
+})
