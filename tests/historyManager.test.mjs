@@ -112,3 +112,20 @@ test('rejects invalid snapshot counters', () => {
   }), /Invalid history snapshot/)
   assert.deepEqual(history.getState(), { value: 0 })
 })
+
+
+test('records structured-cloneable cyclic and BigInt states safely', () => {
+  const initial = { amount: 1n }
+  initial.self = initial
+  const history = new HistoryManager(initial)
+  const next = { amount: 2n }
+  next.self = next
+
+  assert.doesNotThrow(() => history.record('BigInt update', next))
+  const undone = history.undo()
+  assert.equal(undone.amount, 1n)
+  assert.equal(undone.self, undone)
+  const redone = history.redo()
+  assert.equal(redone.amount, 2n)
+  assert.equal(redone.self, redone)
+})
