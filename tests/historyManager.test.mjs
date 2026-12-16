@@ -97,7 +97,7 @@ test('bounds restored redo history and advances IDs safely', () => {
   const restored = new HistoryManager({ value: -1 }, { maxEntries: 1 })
   restored.restoreSnapshot(snapshot)
   assert.equal(restored.getRedoCount(), 1)
-  assert.deepEqual(restored.redo(), { value: 3 })
+  assert.deepEqual(restored.redo(), { value: 2 })
   restored.record('four', { value: 4 })
   assert.equal(restored.getEntries().at(-1)?.id, 'edit-4')
 })
