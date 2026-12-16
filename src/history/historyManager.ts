@@ -85,9 +85,14 @@ export class HistoryManager<T> {
     const before = this.clone(this.currentState)
     const after = this.clone(nextState)
 
-    if (JSON.stringify(before) === JSON.stringify(after)) {
-      return this.getState()
+    let unchanged = false
+    try {
+      unchanged = JSON.stringify(before) === JSON.stringify(after)
+    } catch {
+      // structuredClone supports cyclic and BigInt-containing values even
+      // though JSON serialization does not; treat those as real edits.
     }
+    if (unchanged) return this.getState()
 
     const now = Date.now()
     const last = this.undoStack[this.undoStack.length - 1]
