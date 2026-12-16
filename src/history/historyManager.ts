@@ -171,7 +171,8 @@ export class HistoryManager<T> {
     const isEntry = (entry: unknown): entry is HistoryEntry<T> => {
       if (!entry || typeof entry !== 'object') return false
       const value = entry as Partial<HistoryEntry<T>>
-      return typeof value.id === 'string' &&
+      return typeof value.id === 'string' && /^edit-[1-9]\\d*$/.test(value.id) &&
+        Number.isSafeInteger(Number(value.id.slice(5))) &&
         typeof value.name === 'string' &&
         typeof value.description === 'string' &&
         typeof value.timestamp === 'number' && Number.isFinite(value.timestamp) &&
